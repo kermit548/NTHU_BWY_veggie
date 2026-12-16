@@ -1,12 +1,14 @@
 # K06-island-for-Gemini 島嶼建設技能包 (Island Builder Skill Package)
 
-本分支（`island-tools`）獨立收錄由「2026 清大福青社天空之城蔬食地圖」24 階段實戰建置、調優與防坑經驗所淬鍊而成的全域 Agent 技能包 —— **`K06-island-for-Gemini`**。
+本分支（`island-tools`）獨立收錄由「2026 清大福青社天空之城蔬食地圖」24 階段與「2026 清大福青社福青遊樂園」29 階段實戰建置、調優與防坑經驗所淬鍊而成的全域 Agent 技能包 —— **`K06-island-for-Gemini`**。
 
 本技能包旨在協助開發者與 AI Agent 在無需外包 3D 建模團隊的前提下，透過純數學程序化幾何（Three.js）與結構化提示詞，全自動建置跨裝置（桌機、平板、極窄螢幕手機）的高效能微縮 3D 互動島嶼網站。
 
 ---
 
-範例網址：https://kermit548.github.io/NTHU_BWY_veggie/island.html
+範例網址：
+- 天空之城蔬食地圖：https://kermit548.github.io/NTHU_BWY_veggie/island.html
+- 福青遊樂園（學習主軸探索）：https://bwy-island.u940105.workers.dev
 
 ---
 
@@ -29,7 +31,8 @@
   3. 15 種空間比喻模型（天空之城群島、星系星球、地下鐵、立體娃娃屋等）或使用者自訂。
 * **計畫先行驗證門檻（Phase 2）**：先產出完整實作計畫供使用者確認，核准後方可建置。
 * **跨模型接手檢查點（Phase 3）**：每完成一個階段，即時更新 `island_project_notes.md`，完整記錄雙位數流水號（`01`, `02`...）、項目名稱與未經濃縮的原始提示詞。即使 Token 耗盡，其他模型亦可無縫接手。
-* **10 條血淚防坑鐵律**：收錄避免 `.glb` 外部依賴、靜態網格頂點色合併、手機端自動降級關閉移軸模糊、NPC 局部座標防脫節、極窄螢幕（`360px`）品牌卡防折行等實戰規範。
+* **標準腳本命名與拆分守則（跨專案一致性規範）**：統一 `assets/island/` 模組命名為 `island-data.js`（資料層）、`island-ui.js`（介面互動）、`island-world.js`（3D 核心引擎）、`island-main.js`（核心引擎 + 主島超過 `2,000` 行時拆出）、`island-zones.js`（各區分島）、`island-npc.js`（漫步角色）與 `island-effects.js`（場景特效／夜間設施）。
+* **12 條實戰防坑鐵律**：涵蓋純幾何零 `.glb`、靜態網格頂點色合併、手機降級關閉移軸模糊、NPC 局部座標防脫節、極窄螢幕（`360px`）品牌卡防折行、2D 標籤深度縮放錯開、彩蛋透明碰撞盒綁定實景與點擊優先權、多執行緒測試伺服器（`ThreadingHTTPServer`）、跨期資料「查看更早紀錄」收合與連結 HTTP 200 實測，以及零個資 GTM 追蹤與內部素材目錄隔離。
 
 ### 2. `references/creative-catalog.md` (視覺與拓樸字典)
 * 完整收錄源自李俊儀教授團隊分享之 12 種視覺風格參數矩陣（含原廠說明、中英文 Prompt 關鍵字與 Three.js 材質光影配方）。
@@ -37,7 +40,8 @@
 * 提供 GitHub Pages / Cloudflare Pages / Vercel 之 `$0` 零成本靜態託管架構表。
 
 ### 3. `references/engineering-patterns.md` (實戰程式碼範本)
-* 提供完整可執行的 ES Modules + Three.js `0.170.0` CDN HTML/CSS 骨架（含安全 Referrer、`safe-area-inset`、`rem` 字級、`44px` 觸控熱區與原生 `<dialog>`）。
+* 提供**免編譯雙棲載入架構**（業務 JS 採 `<script defer>` + `window.__initBwy*Module(THREE)` 掛載，單一入口 `index.html` 保留 `<script type="module">` 橋接 Three.js `0.170.0` CDN `importmap`，支援 `file://` 本機雙擊與 HTTP 部署；含 inline SVG `favicon`、`.assetsignore` 邊界、`safe-area-inset`、`rem` 字級、WCAG AA `4.5:1` 按鈕對比、`44px` 觸控熱區與原生 `<dialog>`）。
+* 支援單一 `InstancedMesh` 批次跑馬燈泡與第三方播放器 Click-to-Load 延遲載入（切換園區自動卸載停止播放）。
 * `bakeStaticGroup` 模組：將島上數百個靜態方塊、建築與裝飾合併為頂點色 BufferGeometry，網格縮減率達 `75%` 至 `94%`。
 * `islandRoot` 動態 NPC 局部座標同步演算法與防沉入過橋演算法（Elevation Guard）。
 * 純 WebGL 離線四角浮水印拍貼相機合成器。
@@ -47,7 +51,7 @@
 * 支援 `init`、`complete` 與 `status` 子命令，自動防範 Windows 中文編碼衝突（`sys.stdout.reconfigure(encoding="utf-8")`），安全保存多行與特殊管道符號（`|`）之使用者原始提示詞。
 
 ### 5. `scripts/audit_island_e2e.py` (雙端防碰撞自動化稽核器)
-* 整合 Playwright，自動在背景以三種視窗解析度（桌機 `1280x800`、窄螢幕手機 `360x740`、標準手機 `390x844`）進行端對端檢驗。
+* 整合 Playwright 與多執行緒本地伺服器（`ThreadingHTTPServer`，避免並行載入 6 支以上 `defer` 腳本遭單執行緒 `TCPServer` 拒接），在三種視窗解析度（桌機 `1280x800`／`1440x900`、窄螢幕手機 `360x740`、標準手機 `390x844`）進行端對端檢驗。
 * 自動偵測 Console Error、Page Error、外部未授權 3D 模型請求、靜態網格壓縮比率（`>= 75%`）、`360px` 視窗品牌卡同行與按鈕間距、水平溢出、觸控熱區、基礎無障礙結構及 `prefers-reduced-motion` 降級。
 
 ---
@@ -87,7 +91,7 @@ python scripts/island_notes_manager.py complete \
 #### 執行雙端 E2E 渲染與排版檢驗
 ```bash
 python scripts/audit_island_e2e.py \
-  --url http://localhost/island.html \
+  --url http://localhost/index.html \
   --out-dir _output/audit_reports
 ```
 

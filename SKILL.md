@@ -101,27 +101,41 @@ python "C:\Users\Kermit\.gemini\config\skills\K06-island-for-Gemini\scripts\isla
 
 ## 三、 標準六階段建置架構與可選豐富性模組
 
-詳細程式碼樣板與幾何合併實作請參閱 [references/engineering-patterns.md](./references/engineering-patterns.md)。預設優先採用**免編譯原生 ES Modules + Three.js `0.170.0` CDN `importmap`**（零 `node_modules` 污染、相容本地伺服器與 GitHub Pages；若使用者明確指定 React Three Fiber + Vite 則依指定辦理）：
+### 標準腳本命名與拆分守則（跨專案一致性強制規範）
+所有使用本技能建置或重構之 3D 群島／探索網站，其 `assets/island/` 下的 JavaScript 模組**一律採用下列統一檔名與職責邊界**：
+
+| 標準檔名 | 模組職責 | 拆分條件與規範 |
+| :--- | :--- | :--- |
+| `island-data.js` | **資料層** | 結構化資料解析（UTF-8 BOM 安全讀取）、備援常數、測驗題庫與外部連結中繼資料 |
+| `island-ui.js` | **介面互動控制** | HUD 介面、資訊卡渲染、搜尋／篩選、測驗彈窗、音效合成、外部播放器延遲載入與 GTM 事件追蹤 |
+| `island-world.js` | **3D 核心引擎** | Three.js 場景與燈光、`bakeStaticGroup` 靜態合併器、地形與水體／雲海、小火車／載具、相機控制、DOM 標籤與射線點擊偵測 |
+| `island-main.js` | **中央主島**（依門檻拆分） | 當「`island-world.js` + 中央主島」程式碼合計**超過 2,000 行**時，將中央核心主島獨立拆分為 `island-main.js`；**未超過 2,000 行時主島保留於 `island-world.js`**，以維持主地標優先建置彈性 |
+| `island-zones.js` | **各區分島** | 各主題分島／分區微縮建築、招牌道具建模與綁定於建築上的靜態尋寶彩蛋／吉祥物 |
+| `island-npc.js` | **漫步角色系統** | 動態巡邏 NPC、跨島橋樑／園區路徑角色生成、裝置分級降載與動畫迴圈（可選獨立模組） |
+| `island-effects.js` | **場景特效與大型遊樂動畫** | 煙火秀、水波紋、下雨天氣、夜間跑馬燈串、摩天輪／雲霄飛車等動態演出系統（可選獨立模組） |
+
+詳細程式碼樣板與幾何合併實作請參閱 [references/engineering-patterns.md](./references/engineering-patterns.md)。預設優先採用**免編譯雙棲載入架構（`<script defer>` + 單一 `<script type="module">` 橋接 Three.js `0.170.0` CDN `importmap`）**：所有業務 JS 採標準 `defer` 腳本與 `window.__initBwy*Module(THREE)` 全域掛載，僅在單一入口 `index.html` 以 `module` 載入 Three.js，以同時相容 `file://` 本機雙擊開啟（無 CORS 阻擋）與 HTTP／GitHub Pages／Cloudflare Workers 部署；`<head>` 建議加入 inline SVG `favicon` 消除 Console 404 雜訊，Cloudflare Workers 部署必備 `.assetsignore` 排除 `about/` 與設定檔，跨站傳送門禁止殘留 `file://` 或 `localhost` 網址。若使用者明確指定 React Three Fiber + Vite 則依指定辦理。
 
 | 階段 | 建議模組職責 | 必備工程驗收標準 |
 | :---: | :--- | :--- |
 | **Stage 1** | **架構拆解與實作計畫核准** | 完成資料欄位映射、色票提取、核心地標三視圖拆解，初始化 `island_project_notes.md` 並取得使用者計畫核准。 |
 | **Stage 2** | **資料層與業務邏輯引擎**<br>(`assets/island/island-data.js`) | `TextDecoder('utf-8')` + BOM（`\uFEFF`）剝除、內建離線結構化備援常數、以 `Intl.DateTimeFormat` 指定 `timeZone: 'Asia/Taipei'`（或具 `temporal-polyfill` 偵測之 `Temporal.ZonedDateTime`，嚴禁 `PlainDateTime`）判定即時狀態、4～9 題適性推薦測驗權重矩陣，以及外部字串一律採 `textContent` / DOM API 寫入（禁直接拼接 `innerHTML`）。 |
 | **Stage 3** | **3D 積木引擎、幾何合併與移軸後製**<br>(`assets/island/island-world.js`) | 圓角積木幾何（`RoundedBoxGeometry` 等）與材質單例快取池、`bakeStaticGroup` 同材質頂點色靜態零件合併（**Draw Calls / 靜態 Mesh 縮減率須達 75% 以上**，單次建置超過 `50 ms` 時以 `scheduler.yield()` 分段讓出主執行緒）、`EffectComposer` 移軸微縮後製（**手機寬度 ≤ 768 px 自動關閉省電**）、Open-Meteo 即時天氣與日夜四時段光影，以及 `visibilitychange` 離頁自動暫停節能。 |
-| **Stage 4** | **中央核心主島與精神地標建模**<br>(`assets/island/island-landmarks.js`) | **零外部 GLTF / OBJ / FBX 模型檔**，100% 以程式基本幾何拼裝中央核心地標（搭配高解析 `CanvasTexture` 文字牌匾）、廣場鋪面、植栽與共用角色元件。 |
-| **Stage 5** | **各單元節點微縮建築與互動小夥伴**<br>(`assets/island/island-shops.js` 或 `island-nodes.js`) | 為每個資料單元打造具高辨識度之微縮建築與招牌道具模型、連接橋樑／航線動態載具，以及散佈全場之尋寶小夥伴（如 12 隻松鼠或校園吉祥物，設定嚴格白名單 ID 計數防溢位）。 |
-| **Stage 6** | **響應式 HUD 介面與雙端 E2E 驗證**<br>(`island.html`, `island-ui.js`, `island-map.css`) | 具 `<header>` / `<main>` / `<nav>` / `<search>` 語意地標與 `color-scheme` / `referrer` 標頭；採用原生 `<dialog>.showModal()` 承載測驗／拍照彈窗、`[popover]` 承載非阻塞提示、桌面側欄／手機 `100svh` 兩段式 Bottom Sheet；2D 名牌採 `translate3d` 整數像素更新；串聯 `prefers-reduced-motion` 初始狀態，並通過 Playwright 桌機與手機零錯誤、觸控熱區與無障礙驗證。 |
+| **Stage 4** | **中央核心主島與精神地標建模**<br>(`assets/island/island-main.js` 或留於 `island-world.js`) | **零外部 GLTF / OBJ / FBX 模型檔**，100% 以程式基本幾何拼裝中央核心地標（搭配高解析 `CanvasTexture` 文字牌匾）、廣場鋪面、植栽與共用角色元件；若「核心引擎 + 主島」合計超過 2,000 行則獨立拆為 `island-main.js`。 |
+| **Stage 5** | **各單元節點微縮建築與互動小夥伴**<br>(`assets/island/island-zones.js`) | 為每個資料單元打造具高辨識度之微縮建築與招牌道具模型、連接橋樑／航線動態載具，以及散佈全場之尋寶小夥伴（如 12 隻松鼠或校園吉祥物，設定嚴格白名單 ID 計數防溢位）。 |
+| **Stage 6** | **響應式 HUD 介面與雙端 E2E 驗證**<br>(`index.html`, `island-ui.js`, `island-map.css`) | 單一 `index.html` 入口具 `<header>` / `<main>` / `<nav>` / `<search>` 語意地標與 `color-scheme` / `referrer` 標頭；採用原生 `<dialog>.showModal()` 承載測驗／拍照彈窗、`[popover]` 承載非阻塞提示、桌面側欄／手機 `100svh` 兩段式 Bottom Sheet（手機初次進入預設收合詳情抽屜以免遮擋 3D 主體，關閉面板或載具停車後自動退回全景並恢復 3D 標籤）；品牌主色按鈕搭配白字須實測達 WCAG AA `4.5:1` 對比度（如 `#c4492d`）；2D 名牌採 `translate3d` 整數像素更新；串聯 `prefers-reduced-motion` 初始狀態，並以多執行緒伺服器通過 Playwright 桌機與手機零錯誤、觸控熱區與無障礙驗證。 |
 
 ### 可選豐富性擴充模組（皆須採獨立 JS 解耦掛載，不污染核心檔）
 當基礎 6 階段完成、使用者希望進一步提升豐富度與社群傳播力時，可推薦並獨立掛載以下實戰驗證模組：
 1. **一鍵美照拍貼機 (`assets/island-camera.js`)**：於底部導覽列上方中央配置浮動快門鈕，強制調用 WebGLRenderer 擷取無 DOM 雜訊之純淨 3D 畫面，合成品牌吉祥物毛玻璃浮水印（支援「↖ 左上、↗ 右上、↙ 左下、↘ 右下」4 角即時重繪切換，確保文字對比度 ≥ 4.5:1）、快門閃光（嚴禁超過每秒 3 次閃爍）與時間戳 PNG 下載。
-2. **裝置分級漫步 NPC 系統 (`assets/island/island-dynamic-npc.js`)**：桌機配置約 30～33 位常駐島民與跨島角色、手機自動降級為約 12 位兼顧省電；採用扁平圓盤假陰影實現零額外 Shadow Pass 負擔。
-3. **浮動音樂／YouTube MV 迷你播放器**：桌機右下角呈現圓角影片卡（顯示畫面時隱藏迷你列避免雙重控制，最小化 `_` 時才切換迷你列）；手機端自動隱藏影片畫面，僅於 `bottom: calc(84px + env(safe-area-inset-bottom, 0px))`（距底列淨空 ≥ 32 px）呈現精緻迷你播放列，關閉後收合為頂端列日夜按鈕右側之黑底音符常駐徽章，預設音量設定為 `25%` 防爆音。
-4. **開發日誌與技術致敬頁 (`about/*_dev.html`)**：採用暖米色紙感背景與 `Noto Sans TC` 字體，誠實揭露靈感致敬來源、AI 協作模型版本、零外部模型純幾何技術亮點與零個資防線；**主站入口與返回浮島按鈕一律採用當前分頁導航（`target="_parent"`）**，並於共享 CSS 啟用 `@view-transition { navigation: auto; }`（置於 `@media (prefers-reduced-motion: no-preference)` 內），徹底杜絕瀏覽器分頁無限增生並提供漸進增強轉場。
+2. **裝置分級漫步 NPC 系統 (`assets/island/island-npc.js`)**：桌機配置約 30～33 位常駐島民與跨島角色、手機自動降級為約 12 位兼顧省電；採用扁平圓盤假陰影實現零額外 Shadow Pass 負擔。
+3. **場景特效與動態演出模組 (`assets/island/island-effects.js`)**：煙火、水波紋、下雨或夜間嘉年華設施等粒子與動態特效應獨立拆檔掛載，避免污染主引擎與分島建模檔；數百顆跑馬燈泡須合併為單一 `InstancedMesh` 批次更新顏色，禁止逐顆建立 `Mesh`。
+4. **浮動音樂／第三方播放器（Click-to-Load）**：資訊卡內嵌入 SoundCloud／YouTube 等外部播放器時，須先渲染高對比卡片按鈕，點擊後才建立 `iframe`（未點擊前維持零第三方請求），切換離開該區時自動卸載清空停止播放；若採桌機右下角浮動 MV 卡，顯示畫面時隱藏迷你列、手機端自動隱藏畫面並於 `bottom: calc(84px + env(safe-area-inset-bottom, 0px))`（距底列淨空 ≥ 32 px）呈現迷你播放列，預設音量設定為 `25%` 防爆音。
+5. **開發日誌與技術致敬頁 (`about/*_dev.html`)**：採用暖米色紙感背景與 `Noto Sans TC` 字體，誠實揭露靈感致敬來源、AI 協作模型版本、零外部模型純幾何技術亮點與零個資防線；**主站入口與返回浮島按鈕一律採用當前分頁導航（`target="_parent"`）**，並於共享 CSS 啟用 `@view-transition { navigation: auto; }`（置於 `@media (prefers-reduced-motion: no-preference)` 內），徹底杜絕瀏覽器分頁無限增生並提供漸進增強轉場。
 
 ---
 
-## 四、 十大實戰防坑鐵律（現代 Web 標準與 24 階段調優總結）
+## 四、 十二大實戰防坑鐵律（現代 Web 標準與跨專案調優總結）
 
 1. **浮島呼吸起伏防淹腳踝鐵律**：若浮島／節點具備上下懸浮呼吸動畫（如 `bob = ±0.14`）或 Hover 抬升，所有島上常駐小人與道具**必須掛載於該島根節點（`islandRoot`）本地座標系**（`y = 0.045`），嚴禁置於全域世界空間，否則島嶼升起時草皮會直接淹沒角色腳踝。
 2. **跨島跳躍防穿模與落腳雲鐵律**：跨島移動角色（如巡航吉祥物）必須採用**單段完整拋物線大跨越**，於島嶼半徑內部署動態高度守衛（`Elevation Guard: y >= baseY + 0.05`）並規劃前庭繞房航點避開建築包圍盒；島間空中跳躍點正下方應配置低多邊形「落腳小雲朵」（每段島距至多 1～2 朵，避免空域雜亂或踩空氣起跳）。
@@ -129,10 +143,12 @@ python "C:\Users\Kermit\.gemini\config\skills\K06-island-for-Gemini\scripts\isla
 4. **俯視操作無遮蔽鐵律**：多數使用者以 35°～60° 俯視角操作群島，號誌燈箱（如讀秒紅綠燈）或招牌**不得加裝突出遮光罩（Visors）**，並須避開樹冠與攤位頂棚穿模，確保俯視鏡面與讀秒清晰可見。
 5. **有機角色圓滑零穿模與原生覆蓋層鐵律**：拼裝圓潤吉祥物時，避免粗壯球體肩膀與手臂硬插穿模；優先使用 `THREE.LatheGeometry` 旋轉構建一體成形軀幹，搭配連續變徑圓管（`TubeGeometry`）使雙手自然貼合腹部表面。同時所有互動彈窗／測驗應採原生 `<dialog>.showModal()`（搭配 `:modal` 與 `::backdrop` 的 `overscroll-behavior: contain` 阻斷背景捲動），非阻塞選單採 `[popover]`，不重造焦點陷阱。
 6. **手機窄螢幕（360 px）品牌卡、安全區與觸控熱區鐵律**：啟用 `viewport-fit=cover` 時，頂端 `.topbar` 與底部列必須套用 `env(safe-area-inset-*)` 避開劉海與 Home Bar；品牌卡標題列設定 `flex-wrap: nowrap; gap: 8px;`，標題字級改採 `rem` 基準之 `clamp(0.875rem, 0.72rem + 1vw, 1rem)`（最大值 ≤ 2.5× 最小值，尊重系統字級縮放）並搭配 `min-inline-size: 0` 防溢出；右上角 `28px` 圓形圖標鈕（`<span aria-hidden="true">ⓘ</span>`）納入 Flex 尾端排版確保淨空（> 6 px），並於 `@media (pointer: coarse)` 透過 `::after` 偽元素將可點擊熱區擴展至 `44×44 px`。
-7. **2D 浮動名牌整數像素與合成層位移鐵律**：以 `Vector3.project(camera)` 換算螢幕座標更新 HTML 名牌時，必須使用 `Math.round(x)`、`Math.round(y)` 對齊整數像素並強制以 CSS `transform: translate3d(...)`（或 `translate`）更新位置，**嚴禁**於動畫迴圈內改寫 `left`/`top` 或交錯讀寫 `getBoundingClientRect()` 造成 Layout Thrashing；同時對外部文字資料一律使用 `textContent` 防範 DOM XSS。
-8. **尋寶計數白名單防溢位鐵律**：可點擊對話之攤位志工或環境彩蛋必須與「尋寶小遊戲」目標嚴格分離（採用唯一 ID `Set` 白名單計數），集滿上限（如 `12/12`）後文案自動切換為祝賀語（如「好眼力，已尋獲全部小夥伴」），杜絕出現 `13/12` 破表錯誤。
-9. **雙端實機截圖、觸控熱區與無障礙驗收鐵律**：每次修改 UI 或 3D 佈局後，必須執行 `scripts/audit_island_e2e.py`（或對接 `A09-webapp-testing-for-Gemini`）於桌機（`1280x800`）與窄版手機（`360x740`、`390x844`）實測檢查 `bounding_box()` 間距、水平無溢出、觸控目標最小尺寸、基礎無障礙結構（`lang` / `title` / `<main>` / `alt`）、`reduced-motion` 降級、Console 0 錯誤與靜態幾何合併率，確認無誤後才回報使用者。
+7. **2D 浮動名牌整數像素、深度錯開與合成層位移鐵律**：以 `Vector3.project(camera)` 換算螢幕座標更新 HTML 名牌時，必須使用 `Math.round(x)`、`Math.round(y)` 對齊整數像素並強制以 CSS `transform: translate3d(...)`（或 `translate`）更新位置，**嚴禁**於動畫迴圈內改寫 `left`/`top` 或交錯讀寫 `getBoundingClientRect()` 造成 Layout Thrashing；後景標籤應依深度縮小並對重疊標籤執行位移錯開，淡化標籤維持可讀對比度；同時對外部文字資料一律使用 `textContent` 防範 DOM XSS。
+8. **尋寶本體融入、點擊優先權與白名單防溢位鐵律**：禁止在場景擺放飄浮幾何方塊遮蔽建築，改採透明碰撞盒（`registerTreasureHitbox`）直接綁定實景道具本體，且 `pointerup` 射線偵測中彩蛋優先權須高於所屬園區大碰撞盒；可點擊對話之攤位志工須與尋寶目標嚴格分離（採用唯一 ID `Set` 白名單計數），集滿上限（如 `12/12`）後文案自動切換為祝賀語（如「好眼力，已尋獲全部小夥伴」），杜絕出現 `13/12` 破表錯誤。
+9. **雙端實機截圖、多執行緒測試伺服器與無障礙驗收鐵律**：每次修改 UI 或 3D 佈局後，必須執行 `scripts/audit_island_e2e.py`（或對接 `A09-webapp-testing-for-Gemini`）於桌機（`1280x800`／`1440x900`）與窄版手機（`360x740`、`390x844`）實測檢查 `bounding_box()` 間距、水平無溢出、觸控目標最小尺寸、基礎無障礙結構（`lang` / `title` / `<main>` / `alt`）、`reduced-motion` 降級、Console 0 錯誤與靜態幾何合併率；同時載入 6 支以上 `defer` 腳本時測試伺服器須使用 `ThreadingHTTPServer`（避免單執行緒 `TCPServer` 拒接並行請求），確認無誤後才回報使用者。
 10. **目錄純淨隔離鐵律**：所有 Playwright 驗收截圖、模型角度預覽圖與測試腳本，一律輸出至對話專屬 `scratch/` 目錄或專案 `_output/` 隔離子目錄（並確認列入 `.gitignore`），嚴禁散落於專案根目錄。
+11. **跨期資料收合與外部連結實測鐵律**：若網站包含多年度／跨學期活動紀錄，資訊卡預設僅展開近期紀錄（例如近兩學年），更早紀錄收合於「查看更早紀錄」展開／收合按鈕內（觸控熱區 ≥ 44×44 px，支援鍵盤操作）並依日期由新至舊排序；所有外部相簿或活動連結須逐筆實測回傳 HTTP 200，失效連結不上站，缺文案項目僅保留名稱與日期，嚴禁由 AI 推測補寫說明。
+12. **零個資追蹤與內部素材隔離鐵律**：若網站串接 GTM 或分析追蹤（`dataLayer.push`），事件酬載僅可記錄事件名稱、節點 ID、按鈕標籤與目標網域名稱，嚴禁夾帶個人資料或使用者複製全文；須帳號登入才可存取之內部原始參考資料（如內部教材、課程原始檔）一律置於專案目錄外，公開頁尾不放需登入網址與全文。
 
 ---
 
